@@ -315,7 +315,7 @@ span.name {
 .modal-title {
   font-size: 20px;
   font-weight: 700;
-  color: #1976d2;
+  color: #0033ca;
   margin: 0;
 }
 
@@ -405,7 +405,7 @@ span.name {
 .btn {
   flex: 1;
   padding: 12px 20px;
-  border-radius: 12px;
+  border-radius: 10px;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -423,7 +423,7 @@ span.name {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+  background-color: #0033ca;
   color: white;
 }
 
@@ -646,10 +646,6 @@ span.name {
   background: rgba(76, 175, 80, 0.1);
   color: #4caf50;
   border: 2px solid #4caf50;
-}
-
-.btn-save:hover {
-  background: rgba(76, 175, 80, 0.2);
 }
 
 /* Responsive */

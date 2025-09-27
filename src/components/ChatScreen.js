@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
-
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { queryAccountName } from '../mocks/banks';
+import { useDebounce } from '../hooks/useDebounce';
 const ChatScreen = () => {
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([
@@ -73,11 +74,12 @@ const ChatScreen = () => {
     setShowPinModal(true);
   };
 
-  const handlePinVerification = (pin) => {
+  const handlePinVerification = (pin, callback) => {
     if (pin === '123456') {
       setShowPinModal(false);
       setShowSuccessModal(true);
     } else {
+      callback?.(false);
       alert('Invalid PIN. Please try again.');
     }
   };
@@ -325,6 +327,36 @@ const TransferModal = ({ show, onClose, onConfirm }) => {
   });
 
   const [isQuerying, setIsQuerying] = useState(false);
+  const [queryTrigger, setQueryTrigger] = useState({
+    bankName: '',
+    accountNumber: '',
+  });
+  const debouncedQuery = useDebounce(queryTrigger, 800);
+  useEffect(() => {
+    const checkAccountName = async () => {
+      const { accountNumber, bankName } = debouncedQuery;
+      if (!accountNumber || !bankName) {
+        setFormData((prev) => ({
+          ...prev,
+          accountName: '',
+        }));
+        return;
+      }
+      setIsQuerying(true);
+
+      // Fake loading
+      setTimeout(() => {
+        const accountName = queryAccountName(bankName, accountNumber);
+        setFormData((prev) => ({
+          ...prev,
+          accountName: accountName || '',
+        }));
+        setIsQuerying(false);
+      }, 1000);
+    };
+    checkAccountName();
+  }, [debouncedQuery]);
+
   const formatVietnameseNumber = (value) => {
     if (!value) return '';
     const numericValue = parseFloat(value.toString().replace(/[^\d]/g, ''));
@@ -352,9 +384,40 @@ const TransferModal = ({ show, onClose, onConfirm }) => {
         ...prev,
         [name]: value,
       }));
+
+      if (name === 'bankName' || name === 'accountNumber') {
+        const newBankName = name === 'bankName' ? value : formData.bankName;
+        const newAccountNumber =
+          name === 'accountNumber' ? value : formData.accountNumber;
+        setQueryTrigger({
+          bankName: newBankName,
+          accountNumber: newAccountNumber,
+        });
+      }
     }
   };
 
+  const handlePaste = useCallback(
+    async (e) => {
+      try {
+        e.preventDefault();
+        e.stopPropagation();
+        const text = await navigator.clipboard.readText();
+
+        setFormData((prev) => ({
+          ...prev,
+          accountNumber: text,
+        }));
+        setQueryTrigger({
+          bankName: formData.bankName,
+          accountNumber: text,
+        });
+      } catch (error) {
+        console.log('Clipboard access denied');
+      }
+    },
+    [formData.bankName]
+  );
   const handleSubmit = (e) => {
     e.preventDefault();
 
@@ -379,7 +442,7 @@ const TransferModal = ({ show, onClose, onConfirm }) => {
       amount: numericAmount,
       timestamp: new Date().toISOString(),
     };
-
+    setQueryTrigger({ bankName: '', accountNumber: '' });
     onConfirm(transferData);
     setFormData({
       bankName: '',
@@ -396,6 +459,8 @@ const TransferModal = ({ show, onClose, onConfirm }) => {
       accountName: '',
       amount: 0,
     });
+    setQueryTrigger({ bankName: '', accountNumber: '' });
+    setIsQuerying(false);
     onClose();
   };
 
@@ -454,25 +519,7 @@ const TransferModal = ({ show, onClose, onConfirm }) => {
                   onChange={handleInputChange}
                   placeholder='Nhập số tài khoản / thẻ'
                 />
-                <span
-                  className='paste-account'
-                  onClick={async (e) => {
-                    try {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const text = await navigator.clipboard.readText();
-                      setFormData((prev) => ({
-                        ...prev,
-                        bankName: text,
-                      }));
-                    } catch (error) {
-                      setFormData((prev) => ({
-                        ...prev,
-                        bankName: '',
-                      }));
-                    }
-                  }}
-                >
+                <span className='paste-account' onClick={handlePaste}>
                   <svg
                     xmlns='http://www.w3.org/2000/svg'
                     width='24'
@@ -492,8 +539,39 @@ const TransferModal = ({ show, onClose, onConfirm }) => {
               </div>
             </div>
 
-            <div className='form-group'>
+            <div className='form-group' style={{ minHeight: 54 }}>
               <label className='form-label'>Tên người nhận </label>
+              <div>
+                {isQuerying ? (
+                  <svg
+                    xmlns='http://www.w3.org/2000/svg'
+                    width='24'
+                    height='24'
+                    viewBox='0 0 24 24'
+                  >
+                    <path
+                      fill='#0085fe'
+                      d='M12 2A10 10 0 1 0 22 12A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8A8 8 0 0 1 12 20Z'
+                      opacity='0.5'
+                    />
+                    <path
+                      fill='#0085fe'
+                      d='M20 12h2A10 10 0 0 0 12 2V4A8 8 0 0 1 20 12Z'
+                    >
+                      <animateTransform
+                        attributeName='transform'
+                        dur='1s'
+                        from='0 12 12'
+                        repeatCount='indefinite'
+                        to='360 12 12'
+                        type='rotate'
+                      />
+                    </path>
+                  </svg>
+                ) : (
+                  formData.accountName
+                )}
+              </div>
             </div>
           </div>
 
@@ -530,6 +608,11 @@ const PinModal = ({ show, onClose, onVerify }) => {
     if (value && index < 5) {
       inputRefs.current[index + 1]?.focus();
     }
+
+    // Verify all pin has value
+    if (newPin.every((pin) => pin) && newPin.length === 6) {
+      handleVerify(newPin);
+    }
   };
 
   const handleKeyDown = (e, index) => {
@@ -538,13 +621,17 @@ const PinModal = ({ show, onClose, onVerify }) => {
     }
   };
 
-  const handleVerify = () => {
-    const fullPin = pin.join('');
+  const handleVerify = (autoVerifyPin) => {
+    const fullPin = autoVerifyPin ? autoVerifyPin.join('') : pin.join('');
     if (fullPin.length !== 6) {
       alert('Please enter a 6-digit PIN');
       return;
     }
-    onVerify(fullPin);
+    setPin(['', '', '', '', '', '']);
+    onVerify(fullPin, (result) => {
+      if (result) return;
+      inputRefs.current[0]?.focus();
+    });
   };
 
   const handleClose = () => {
@@ -558,13 +645,11 @@ const PinModal = ({ show, onClose, onVerify }) => {
     <div className='modal-overlay' onClick={handleClose}>
       <div className='modal-content' onClick={(e) => e.stopPropagation()}>
         <div className='modal-header'>
-          <h2 className='modal-title'>PIN Verification</h2>
+          <h2 className='modal-title'>Xác thực OTP</h2>
         </div>
 
         <div className='modal-body'>
-          <p className='pin-subtitle'>
-            Enter your 6-digit PIN to confirm the transfer
-          </p>
+          <p className='pin-subtitle'>Nhập mã PIN của bạn để xác nhận</p>
 
           <div className='pin-container'>
             {pin.map((digit, index) => (
@@ -586,11 +671,11 @@ const PinModal = ({ show, onClose, onVerify }) => {
 
         <div className='modal-footer'>
           <button className='btn btn-secondary' onClick={handleClose}>
-            Cancel
+            Huỷ
           </button>
-          <button className='btn btn-primary' onClick={handleVerify}>
-            Verify
-          </button>
+          {/* <button className='btn btn-primary' onClick={(e) => handleVerify()}>
+            Xác nhận
+          </button> */}
         </div>
       </div>
     </div>
@@ -618,7 +703,7 @@ const SuccessModal = ({ show, onClose, transferData }) => {
 
   const handleShare = () => {
     const message =
-      `🎉 Transfer Successful!\n\n` +
+      `Chuyển thành công!\n\n` +
       `💰 Amount: ${formatAmount(transferData.amount)}\n` +
       `🏦 Bank: ${transferData.bankName}\n` +
       `📄 Account: ${transferData.accountNumber}\n` +
@@ -713,60 +798,45 @@ const SuccessModal = ({ show, onClose, transferData }) => {
             <span className='success-checkmark'>✓</span>
           </div>
 
-          <h2 className='success-title'>Transfer Successful!</h2>
-          <p className='success-subtitle'>
-            Your money has been transferred successfully
-          </p>
+          <h2 className='success-title'>
+            Chuyển thành công {formatAmount(transferData.amount)}!
+          </h2>
 
           <div className='receipt-container'>
             <div className='receipt-header'>
-              <h3 className='receipt-title'>Transaction Receipt</h3>
+              <h3 className='receipt-title'>Hoá đơn</h3>
             </div>
 
             <div className='receipt-content'>
               <div className='detail-row'>
-                <span className='detail-label'>Amount:</span>
-                <span className='detail-value'>
-                  {formatAmount(transferData.amount)}
-                </span>
-              </div>
-
-              <div className='detail-row'>
-                <span className='detail-label'>Bank:</span>
+                <span className='detail-label'>Ngân hàng nhận:</span>
                 <span className='detail-value'>{transferData.bankName}</span>
               </div>
 
               <div className='detail-row'>
-                <span className='detail-label'>Account Number:</span>
+                <span className='detail-label'>Người nhận:</span>
                 <span className='detail-value'>
+                  {transferData.accountName}
+                  <br />
                   {transferData.accountNumber}
                 </span>
               </div>
 
               <div className='detail-row'>
-                <span className='detail-label'>Recipient:</span>
-                <span className='detail-value'>{transferData.accountName}</span>
-              </div>
-
-              <div className='detail-row'>
-                <span className='detail-label'>Date & Time:</span>
+                <span className='detail-label'>Ngày chuyển:</span>
                 <span className='detail-value'>
                   {formatDate(transferData.timestamp)}
                 </span>
-              </div>
-
-              <div className='status-container'>
-                <span className='status-text'>✅ Completed</span>
               </div>
             </div>
           </div>
 
           <div className='action-buttons'>
             <button className='btn btn-share' onClick={handleShare}>
-              📤 Share
+              Chia sẻ
             </button>
             <button className='btn btn-save' onClick={handleSaveImage}>
-              💾 Save Image
+              Lưu ảnh
             </button>
           </div>
 
@@ -775,7 +845,7 @@ const SuccessModal = ({ show, onClose, transferData }) => {
             onClick={onClose}
             style={{ width: '100%' }}
           >
-            Done
+            Thoát
           </button>
         </div>
       </div>
