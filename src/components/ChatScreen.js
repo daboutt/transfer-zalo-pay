@@ -28,6 +28,12 @@ const ChatScreen = () => {
       isSent: true,
       timestamp: '10:32',
     },
+    // {
+    //   id: 5,
+    //   text: 12000,
+    //   isSent: true,
+    //   isReceipt: true,
+    // },
   ]);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
@@ -89,6 +95,16 @@ const ChatScreen = () => {
     setTransferData(null);
   };
 
+  const sendReceiptMessage = (receiptText) => {
+    const newMessage = {
+      id: messages.length + 1,
+      text: receiptText,
+      isSent: true,
+      isReceipt: true,
+      timestamp: getCurrentTime(),
+    };
+    setMessages([...messages, newMessage]);
+  };
   return (
     <div className='chat-container'>
       {/* Status Bar */}
@@ -153,26 +169,85 @@ const ChatScreen = () => {
 
       {/* Messages */}
       <div className='messages-container'>
-        {messages.map((msg, index) => (
-          <div
-            key={msg.id}
-            className={`message-wrapper ${msg.isSent ? 'sent' : 'received'} ${
-              msg.isSent
-                ? 'message-sent-animation'
-                : 'message-received-animation'
-            }`}
-            style={{
-              animationDelay: `${index * 0.1}s`,
-            }}
-          >
+        {messages.map((msg, index) =>
+          msg.isReceipt ? (
             <div
-              className={`message-bubble ${msg.isSent ? 'sent' : 'received'}`}
+              key={msg.id}
+              className={`message-wrapper receipt ${
+                msg.isSent ? 'sent' : 'received'
+              } ${
+                msg.isSent
+                  ? 'message-sent-animation'
+                  : 'message-received-animation'
+              }`}
+              style={{
+                animationDelay: `${index * 0.1}s`,
+              }}
             >
-              {msg.text}
-              <div className='timestamp'>{msg.timestamp}</div>
+              <div
+                className={`message-bubble receipt-message ${
+                  msg.isSent ? 'sent' : 'received'
+                }`}
+              >
+                <svg
+                  xmlns='http://www.w3.org/2000/svg'
+                  width='24'
+                  height='24'
+                  viewBox='0 0 48 48'
+                >
+                  <defs>
+                    <mask id='SVGIQLGgV2F'>
+                      <g fill='none' stroke-linejoin='round' stroke-width='4'>
+                        <path
+                          fill='#fff'
+                          stroke='#fff'
+                          d='M24 44a19.94 19.94 0 0 0 14.142-5.858A19.94 19.94 0 0 0 44 24a19.94 19.94 0 0 0-5.858-14.142A19.94 19.94 0 0 0 24 4A19.94 19.94 0 0 0 9.858 9.858A19.94 19.94 0 0 0 4 24a19.94 19.94 0 0 0 5.858 14.142A19.94 19.94 0 0 0 24 44Z'
+                        />
+                        <path
+                          stroke='#000'
+                          stroke-linecap='round'
+                          d='m16 24l6 6l12-12'
+                        />
+                      </g>
+                    </mask>
+                  </defs>
+                  <path
+                    fill='#0033ca'
+                    d='M0 0h48v48H0z'
+                    mask='url(#SVGIQLGgV2F)'
+                  />
+                </svg>
+                <div style={{ fontWeight: 500, textAlign: 'right' }}>
+                  <span style={{ fontSize: 28 }}>{msg.text}</span>
+                  <br />
+                  Chuyển với Zalopay
+                  <div className='timestamp'>{msg.timestamp}</div>
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
+          ) : (
+            <div
+              key={msg.id}
+              className={`message-wrapper ${msg.isSent ? 'sent' : 'received'} ${
+                msg.isSent
+                  ? 'message-sent-animation'
+                  : 'message-received-animation'
+              }`}
+              style={{
+                animationDelay: `${index * 0.1}s`,
+              }}
+            >
+              <div
+                className={`message-bubble ${
+                  msg.isSent ? 'sent' : 'received'
+                } ${msg.isReceipt ? 'receipt-message' : ''}`}
+              >
+                {msg.text}
+                <div className='timestamp'>{msg.timestamp}</div>
+              </div>
+            </div>
+          )
+        )}
       </div>
 
       {/* Input Bar */}
@@ -313,6 +388,7 @@ const ChatScreen = () => {
         show={showSuccessModal}
         onClose={handleSuccessClose}
         transferData={transferData}
+        onSendMessage={sendReceiptMessage}
       />
     </div>
   );
@@ -682,7 +758,7 @@ const PinModal = ({ show, onClose, onVerify }) => {
   );
 };
 
-const SuccessModal = ({ show, onClose, transferData }) => {
+const SuccessModal = ({ show, onClose, transferData, onSendMessage }) => {
   const formatAmount = (amount) => {
     return new Intl.NumberFormat('vi-VN', {
       style: 'currency',
@@ -702,26 +778,14 @@ const SuccessModal = ({ show, onClose, transferData }) => {
   };
 
   const handleShare = () => {
-    const message =
-      `Chuyển thành công!\n\n` +
-      `💰 Amount: ${formatAmount(transferData.amount)}\n` +
-      `🏦 Bank: ${transferData.bankName}\n` +
-      `📄 Account: ${transferData.accountNumber}\n` +
-      `👤 Recipient: ${transferData.accountName}\n` +
-      `📅 Date: ${formatDate(transferData.timestamp)}\n\n` +
-      `✅ Transaction completed successfully!`;
+    const receiptMessage = `${formatAmount(transferData.amount)}`;
 
-    if (navigator.share) {
-      navigator.share({
-        title: 'Transfer Receipt',
-        text: message,
-      });
-    } else {
-      navigator.clipboard.writeText(message);
-      alert('Receipt copied to clipboard!');
-    }
+    // Send to chatbox
+    onSendMessage(receiptMessage);
+
+    // Close the success modal after sending
+    onClose();
   };
-
   const handleSaveImage = () => {
     // Create a canvas to generate an image of the receipt
     const canvas = document.createElement('canvas');

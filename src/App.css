@@ -128,17 +128,20 @@ span.name {
   background: #e2e9f1;
 }
 
-.message-wrapper {
+.message-wrapper,
+.message-receipt {
   margin-bottom: 15px;
   display: flex;
   flex-direction: column;
 }
 
-.message-wrapper.sent {
+.message-wrapper.sent,
+.message-receipt.sent {
   align-items: flex-end;
 }
 
-.message-wrapper.received {
+.message-wrapper.received,
+.message-receipt.received {
   align-items: flex-start;
 }
 
@@ -150,7 +153,53 @@ span.name {
   line-height: 1.4;
   word-wrap: break-word;
 }
+/* Checkmark styling */
+.checkmark {
+  width: 16px;
+  height: 16px;
+  position: relative;
+}
 
+.checkmark-stem {
+  position: absolute;
+  width: 3px;
+  height: 9px;
+  background: white;
+  left: 6px;
+  top: 3px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  animation: checkmarkStem 0.3s ease-out 0.2s both;
+}
+
+.checkmark-kick {
+  position: absolute;
+  width: 6px;
+  height: 3px;
+  background: white;
+  left: 3px;
+  top: 9px;
+  transform: rotate(-45deg);
+  border-radius: 1px;
+  animation: checkmarkKick 0.2s ease-out 0.1s both;
+}
+@keyframes checkmarkStem {
+  0% {
+    height: 0;
+  }
+  100% {
+    height: 9px;
+  }
+}
+
+@keyframes checkmarkKick {
+  0% {
+    width: 0;
+  }
+  100% {
+    width: 6px;
+  }
+}
 .message-bubble.sent {
   background-color: #d0f0fe;
   color: black;
@@ -317,6 +366,41 @@ span.name {
   font-weight: 700;
   color: #0033ca;
   margin: 0;
+}
+
+.success-mark-container {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  padding: 5px;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(76, 175, 80, 0.3);
+}
+
+/* Success mark circle */
+.success-mark {
+  width: 30px;
+  height: 30px;
+  background: #4caf50;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  animation: successPop 0.5s ease-out;
+}
+.message-bubble.sent.receipt-message {
+  color: #0033ca;
+  background-color: white;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 2px solid #0033ca;
+}
+.message-bubble.sent.receipt-message .timestamp {
+  margin-right: 0;
 }
 
 .close-button {
